@@ -9,41 +9,38 @@ class Acceso extends Model
 {
     use HasFactory;
 
-    const SUSPENDIDO = 0;
-    const ACTIVO = 1;
-    const BAJA = 2;
-
-    protected $fillable = [
-        'user_id',
-        'status',
-        'description',
-        'date',
-    ];
+    const SUSPENDIDO = '0';
+    const ACTIVO = '1';
+    const BAJA = '2';
+    const LIMIT_SUCURSALS = '2';
 
     public $timestamps = false;
 
-    protected $casts = [
-        'date' => 'datetime',
-        'status' => 'integer',
+    protected $fillable = [
+        'access',
+        'limitsucursals',
+        'validatemail',
+        'dominio',
+        'descripcion'
     ];
 
-    public function user()
+    public function access()
     {
-        return $this->belongsTo(User::class);
+        return $this->access == self::ACTIVO;
     }
 
-    public function access(): bool
+    public function suspended()
     {
-        return (int) $this->status === self::ACTIVO;
+        return $this->access != self::ACTIVO;
     }
 
-    public function suspended(): bool
+    public function verifyemail()
     {
-        return (int) $this->status !== self::ACTIVO;
+        return $this->validatemail == self::ACTIVO;
     }
 
-    public static function latestAccess(): ?self
+    public function unlimit()
     {
-        return self::latest('id')->first();
+        return $this->limitsucursals == null;
     }
 }

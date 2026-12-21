@@ -7,6 +7,11 @@ const ui = useUiStore();
 </script>
 
 <template>
-  <LoadingWeb :show="ui.isGlobalLoading" />
+  <LoadingWeb
+    :show="ui.isGlobalLoading"
+    :title="ui.loadingTitle"
+    :subtitle="ui.loadingSubtitle"
+    :detail="ui.loadingDetail"
+  />
   <RouterView />
 </template>

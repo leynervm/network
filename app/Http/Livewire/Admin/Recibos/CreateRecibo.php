@@ -15,6 +15,7 @@ class CreateRecibo extends Component
     public $open = false;
     public $seriepago_id, $month, $type;
     public $ubigeo_id = '';
+    public $direccion = '';
     public $searchuser = '';
     public $locations = [];
 
@@ -38,7 +39,31 @@ class CreateRecibo extends Component
         $seriepagos = Seriepago::orderBy('id', 'asc')->get();
         $users = User::whereHas('networks')->select('id', 'name')->orderBy('name', 'asc')->get();
 
-        return view('livewire.admin.recibos.create-recibo', compact('seriepagos', 'users'));
+        $direccionesQuery = Network::query()
+            ->whereNotNull('direccion')
+            ->where('direccion', '!=', '');
+
+        if (!empty($this->searchuser)) {
+            $direccionesQuery->where('user_id', $this->searchuser);
+        }
+        if (!empty($this->type) && strtoupper(trim($this->type)) !== 'TODOS') {
+            $direccionesQuery->where('type', $this->type);
+        }
+        if (!empty($this->ubigeo_id)) {
+            $direccionesQuery->where('ubigeo_id', $this->ubigeo_id);
+        }
+
+        $direcciones = $direccionesQuery
+            ->distinct()
+            ->orderBy('direccion', 'asc')
+            ->pluck('direccion')
+            ->toArray();
+
+        if (!empty($this->direccion) && !in_array($this->direccion, $direcciones, true)) {
+            $this->direccion = '';
+        }
+
+        return view('livewire.admin.recibos.create-recibo', compact('seriepagos', 'users', 'direcciones'));
     }
 
     public function updatingOpen()
@@ -56,6 +81,7 @@ class CreateRecibo extends Component
     public function updatedType($value)
     {
         $this->ubigeo_id = '';
+        $this->direccion = '';
     }
 
     // public function updatedMonth($value)
@@ -84,6 +110,10 @@ class CreateRecibo extends Component
 
             if (!empty($this->ubigeo_id)) {
                 $query->where('ubigeo_id', $this->ubigeo_id);
+            }
+
+            if (!empty($this->direccion)) {
+                $query->where('direccion', $this->direccion);
             }
 
             $networks = $query->get();

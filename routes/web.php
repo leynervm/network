@@ -38,7 +38,7 @@ Route::get('/database-setup', [DatabaseSetupController::class, 'index'])->name('
 Route::post('/database-setup/run', [DatabaseSetupController::class, 'run'])->name('database.setup.run');
 
 Route::get('/sistema-suspendido', function () {
-    $acceso = \App\Models\Acceso::latestAccess();
+    $acceso = \App\Models\Acceso::first();
     if ($acceso && $acceso->access()) {
         return redirect('/');
     }

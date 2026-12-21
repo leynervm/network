@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { RouterLink } from 'vue-router';
 import dayjs from 'dayjs';
 import 'dayjs/locale/es';
 import { api, extractValidationErrors } from '@/api/client';
 import { useAuthStore } from '@/stores/auth';
+import { useUiStore } from '@/stores/ui';
 import AppLayout from '@/layouts/AppLayout.vue';
 import Button from '@/components/ui/Button.vue';
 import SecondaryButton from '@/components/ui/SecondaryButton.vue';
@@ -15,6 +17,7 @@ import { showToast, showAlert, confirmDialog } from '@/utils/alerts';
 
 dayjs.locale('es');
 const auth = useAuthStore();
+const ui = useUiStore();
 
 const SERVICE_TYPES = [
   'TODOS',
@@ -31,6 +34,11 @@ function formatDate(d: string, fmt = 'DD MMM YYYY') {
 function formatMonth(m: string) {
   if (!m) return '';
   return dayjs(`${m}-01`).locale('es').format('MMMM YYYY').toUpperCase();
+}
+
+function formatPhone(tel?: string | null) {
+  if (!tel) return '';
+  return tel.match(/.{1,3}/g)?.join(' ') || tel;
 }
 
 const recibos = ref<any[]>([]);
@@ -91,9 +99,40 @@ const bulkForm = reactive({
   searchuser: auth.user?.id ? String(auth.user.id) : '',
   type: 'TODOS',
   ubigeo_id: '',
+  direccion: '',
 });
+const bulkDirecciones = ref<string[]>([]);
 const bulkErrors = ref<Record<string, string[]>>({});
 const bulkSaving = ref(false);
+
+async function loadBulkDirecciones() {
+  try {
+    const { data } = await api.get<{ data: string[] }>('/recibos/bulk-direcciones', {
+      params: {
+        month: bulkForm.month || undefined,
+        searchuser: bulkForm.searchuser || undefined,
+        type: bulkForm.type || undefined,
+        ubigeo_id: bulkForm.ubigeo_id || undefined,
+      },
+      headers: { 'X-Silent-Loading': '1' },
+    });
+    bulkDirecciones.value = data.data || [];
+    if (bulkForm.direccion && !bulkDirecciones.value.includes(bulkForm.direccion)) {
+      bulkForm.direccion = '';
+    }
+  } catch {
+    bulkDirecciones.value = [];
+  }
+}
+
+watch(
+  [showBulkModal, () => bulkForm.type, () => bulkForm.searchuser, () => bulkForm.ubigeo_id],
+  ([open]) => {
+    if (open) {
+      loadBulkDirecciones();
+    }
+  }
+);
 
 async function submitBulk() {
   bulkSaving.value = true;
@@ -102,8 +141,10 @@ async function submitBulk() {
     await api.post('/recibos/bulk', {
       ...bulkForm,
       ubigeo_id: bulkForm.ubigeo_id || null,
+      direccion: bulkForm.direccion || null,
     });
     showBulkModal.value = false;
+    bulkForm.direccion = '';
     showToast('Recibos generado correctamente');
     await load(1);
   } catch (err: any) {
@@ -186,6 +227,11 @@ async function deleteRecibo(r: any) {
     return;
   }
   await api.delete(`/recibos/${r.id}`);
+  if (selectedRecibos.value[Number(r.id)]) {
+    const next = { ...selectedRecibos.value };
+    delete next[Number(r.id)];
+    selectedRecibos.value = next;
+  }
   showToast('Recibo eliminado correctamente');
   await load(page.value);
 }
@@ -208,15 +254,11 @@ const waStatus = reactive<{
   status: string;
   isConnected: boolean;
   user: { id?: string; name?: string; phone?: string } | null;
-  hasQr: boolean;
-  qrCode: string | null;
   message?: string;
 }>({
   status: 'DISCONNECTED',
   isConnected: false,
   user: null,
-  hasQr: false,
-  qrCode: null,
   message: '',
 });
 
@@ -227,8 +269,188 @@ const waForm = reactive({
   message: '',
 });
 const waSending = ref(false);
-const waLoadingStatus = ref(false);
-let waPollTimer: ReturnType<typeof setInterval> | null = null;
+
+// ==========================================
+// SELECCIÓN Y ENVÍO MASIVO EN COLA WHATSAPP
+// ==========================================
+const selectedRecibos = ref<Record<number, any>>({});
+const bulkWaSending = ref(false);
+
+const selectedList = computed(() => Object.values(selectedRecibos.value));
+const selectedCount = computed(() => selectedList.value.length);
+const visibleIds = computed(() => recibos.value.map((r) => Number(r.id)));
+const allVisibleSelected = computed(
+  () => visibleIds.value.length > 0 && visibleIds.value.every((id) => Boolean(selectedRecibos.value[id]))
+);
+const someVisibleSelected = computed(() => visibleIds.value.some((id) => Boolean(selectedRecibos.value[id])));
+
+function isReciboSelected(id: number) {
+  return Boolean(selectedRecibos.value[id]);
+}
+
+function toggleSelectRecibo(item: any) {
+  const id = Number(item.id);
+  const next = { ...selectedRecibos.value };
+  if (next[id]) {
+    delete next[id];
+  } else {
+    next[id] = item;
+  }
+  selectedRecibos.value = next;
+}
+
+function toggleSelectAll() {
+  const next = { ...selectedRecibos.value };
+  if (allVisibleSelected.value) {
+    for (const item of recibos.value) {
+      delete next[Number(item.id)];
+    }
+  } else {
+    for (const item of recibos.value) {
+      next[Number(item.id)] = item;
+    }
+  }
+  selectedRecibos.value = next;
+}
+
+function clearSelection() {
+  selectedRecibos.value = {};
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function sendBulkWhatsapp() {
+  if (bulkWaSending.value) return;
+  const queue = [...selectedList.value];
+  if (queue.length === 0) {
+    showAlert('Sin selección', 'Marque al menos un recibo para enviar por WhatsApp.', 'info');
+    return;
+  }
+
+  await fetchWhatsappStatus();
+  if (!waStatus.isConnected) {
+    await showAlert(
+      'WhatsApp no vinculado',
+      'Debe vincular su cuenta de WhatsApp desde el módulo WhatsApp (admin/whatsapp) antes de realizar envíos masivos.',
+      'warning'
+    );
+    return;
+  }
+
+  const withoutPhoneCount = queue.filter((r) => (r.network?.telefono || '').replace(/\D/g, '').length < 8).length;
+  const confirmDetail =
+    withoutPhoneCount > 0
+      ? `Se enviarán secuencialmente en cola (${queue.length - withoutPhoneCount} con teléfono válido; ${withoutPhoneCount} sin teléfono válido serán omitidos).`
+      : `Se enviarán ${queue.length} recibo(s) secuencialmente en cola a los teléfonos registrados.`;
+
+  if (!(await confirmDialog(`¿Enviar ${queue.length} recibo(s) por WhatsApp?`, confirmDetail))) {
+    return;
+  }
+
+  bulkWaSending.value = true;
+  let sentCount = 0;
+  const failedList: Array<{ serie: string; client: string; phone: string; reason: string }> = [];
+  let abortedDisconnected = false;
+
+  ui.startLoading();
+  try {
+    for (let i = 0; i < queue.length; i++) {
+      const item = queue[i];
+      const itemId = Number(item.id);
+      const rawPhone = (item.network?.telefono || '').trim();
+      const clientName = item.client?.name || 'Cliente';
+
+      ui.setLoadingInfo({
+        title: `Enviando recibos por WhatsApp (${i + 1} de ${queue.length})...`,
+        subtitle: `${clientName} — Tel: ${rawPhone ? formatPhone(rawPhone) : 'Sin teléfono'}`,
+        detail: `Recibo: ${item.seriecompleta}  |  Enviados: ${sentCount}  |  Omitidos/Error: ${failedList.length}`,
+      });
+
+      if (!rawPhone || rawPhone.replace(/\D/g, '').length < 8) {
+        failedList.push({
+          serie: item.seriecompleta,
+          client: clientName,
+          phone: rawPhone || 'Sin teléfono',
+          reason: 'Sin teléfono válido registrado',
+        });
+        await sleep(150);
+        continue;
+      }
+
+      try {
+        await api.post(
+          `/whatsapp/send-recibo/${itemId}`,
+          {
+            phone: rawPhone,
+            message: buildDefaultWaMessage(item),
+          },
+          {
+            headers: { 'X-Silent-Loading': '1' },
+          }
+        );
+        sentCount++;
+        if (selectedRecibos.value[itemId]) {
+          const next = { ...selectedRecibos.value };
+          delete next[itemId];
+          selectedRecibos.value = next;
+        }
+      } catch (err: any) {
+        const reason = err?.response?.data?.message || 'Error al enviar el recibo';
+        failedList.push({
+          serie: item.seriecompleta,
+          client: clientName,
+          phone: formatPhone(rawPhone),
+          reason,
+        });
+
+        if (err?.response?.status === 400 && /no est[aá] conectado/i.test(reason)) {
+          abortedDisconnected = true;
+          break;
+        }
+      }
+
+      if (i < queue.length - 1) {
+        await sleep(800);
+      }
+    }
+  } finally {
+    ui.clearLoadingInfo();
+    ui.stopLoading();
+    bulkWaSending.value = false;
+  }
+
+  await fetchWhatsappStatus();
+
+  if (abortedDisconnected) {
+    showAlert(
+      'WhatsApp desconectado',
+      `Se detuvo la cola porque la sesión de WhatsApp se desconectó. Enviados: ${sentCount}. Pendientes/Fallidos: ${failedList.length}.`,
+      'warning'
+    );
+    return;
+  }
+
+  if (failedList.length === 0) {
+    showAlert(
+      'Envío masivo completado',
+      `Se enviaron correctamente ${sentCount} recibo(s) por WhatsApp.`,
+      'success'
+    );
+  } else {
+    const details = failedList
+      .slice(0, 6)
+      .map((f) => `• ${f.serie} (${f.client} - ${f.phone}): ${f.reason}`)
+      .join('\n');
+    const extra = failedList.length > 6 ? `\n...y ${failedList.length - 6} más.` : '';
+    showAlert(
+      'Envío masivo finalizado con observaciones',
+      `Enviados: ${sentCount} | Omitidos/Error: ${failedList.length}\n\n${details}${extra}`,
+      sentCount > 0 ? 'warning' : 'error'
+    );
+  }
+}
 
 function buildDefaultWaMessage(r: any) {
   return (
@@ -248,79 +470,34 @@ function getReciboFilename(r: any) {
   return `${r.client?.document || 'recibo'}-${mmYyyy}-${r.seriecompleta}.pdf`;
 }
 
-async function fetchWhatsappStatus(silent = true) {
-  if (!silent) waLoadingStatus.value = true;
+async function fetchWhatsappStatus() {
   try {
     const { data } = await api.get('/whatsapp/status', {
-      headers: silent ? { 'X-Silent-Loading': '1' } : {},
+      headers: { 'X-Silent-Loading': '1' },
     });
     waStatus.status = data.status || 'DISCONNECTED';
     waStatus.isConnected = Boolean(data.isConnected);
     waStatus.user = data.user || null;
-    waStatus.hasQr = Boolean(data.hasQr);
-    waStatus.qrCode = data.qrCode || null;
     waStatus.message = data.message || '';
   } catch {
     waStatus.status = 'OFFLINE';
     waStatus.isConnected = false;
     waStatus.user = null;
-    waStatus.hasQr = false;
-    waStatus.qrCode = null;
     waStatus.message = 'Microservicio de WhatsApp no disponible.';
-  } finally {
-    if (!silent) waLoadingStatus.value = false;
-  }
-}
-
-function startWaPolling() {
-  stopWaPolling();
-  waPollTimer = setInterval(() => {
-    if (showWaModal.value && !waStatus.isConnected) {
-      fetchWhatsappStatus(true);
-    }
-  }, 3500);
-}
-
-function stopWaPolling() {
-  if (waPollTimer) {
-    clearInterval(waPollTimer);
-    waPollTimer = null;
   }
 }
 
 watch(showWaModal, (open) => {
   if (open) {
-    fetchWhatsappStatus(false);
-    startWaPolling();
-  } else {
-    stopWaPolling();
+    fetchWhatsappStatus();
   }
 });
-
-function openWaConnectionModal() {
-  waTargetRecibo.value = null;
-  showWaModal.value = true;
-}
 
 function openShareWhatsapp(r: any) {
   waTargetRecibo.value = r;
   waForm.phone = r.network?.telefono || '';
   waForm.message = buildDefaultWaMessage(r);
   showWaModal.value = true;
-}
-
-async function disconnectWhatsapp() {
-  if (!(await confirmDialog('¿Desvincular WhatsApp?', 'Se cerrará la sesión actual y deberá escanear un nuevo código QR.'))) {
-    return;
-  }
-  await api.post('/whatsapp/disconnect');
-  showToast('Sesión desvinculada. Generando nuevo QR...');
-  setTimeout(() => fetchWhatsappStatus(false), 1200);
-}
-
-async function resetWhatsappSessions() {
-  const { data } = await api.post('/whatsapp/reset-sessions');
-  showToast(data.message || 'Sesiones restablecidas');
 }
 
 async function sendReciboViaBaileys() {
@@ -340,7 +517,7 @@ async function sendReciboViaBaileys() {
   } catch (err: any) {
     const msg = err?.response?.data?.message || 'No se pudo enviar el recibo por WhatsApp.';
     showAlert('Error al enviar por WhatsApp', msg, 'error');
-    await fetchWhatsappStatus(true);
+    await fetchWhatsappStatus();
   } finally {
     waSending.value = false;
   }
@@ -406,27 +583,68 @@ async function fallbackShareWhatsappWeb() {
 }
 
 onMounted(async () => {
-  await Promise.all([loadMeta(), load(1), fetchWhatsappStatus(true)]);
-});
-
-onBeforeUnmount(() => {
-  stopWaPolling();
+  await Promise.all([loadMeta(), load(1), fetchWhatsappStatus()]);
 });
 </script>
 
 <template>
   <AppLayout>
     <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <Button v-if="auth.can('admin.recibos.create')" type="button" @click="showBulkModal = true">
           CREAR RECIBO
         </Button>
+
+        <button
+          v-if="auth.can('admin.recibos.print')"
+          type="button"
+          :disabled="selectedCount === 0 || bulkWaSending"
+          @click="sendBulkWhatsapp"
+          class="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-[10px] font-semibold uppercase tracking-widest transition-colors shadow-sm"
+          :class="
+            selectedCount > 0 && !bulkWaSending
+              ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
+              : 'bg-emerald-600/40 text-white/80 cursor-not-allowed'
+          "
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" class="size-3.5" viewBox="0 0 16 16">
+            <path d="M13.601 2.326A7.85 7.85 0 0 0 7.994 0C3.627 0 .068 3.558.064 7.926c0 1.399.366 2.76 1.057 3.965L0 16l4.204-1.102a7.9 7.9 0 0 0 3.79.965h.004c4.368 0 7.926-3.558 7.93-7.93A7.9 7.9 0 0 0 13.6 2.326zM7.994 14.521a6.6 6.6 0 0 1-3.356-.92l-.24-.144-2.494.654.666-2.433-.156-.251a6.56 6.56 0 0 1-1.007-3.505c0-3.626 2.957-6.584 6.591-6.584a6.56 6.56 0 0 1 4.66 1.931 6.56 6.56 0 0 1 1.928 4.66c-.004 3.639-2.961 6.592-6.592 6.592m3.615-4.934c-.197-.099-1.17-.578-1.353-.646-.182-.065-.315-.099-.445.099-.133.197-.513.646-.627.775-.114.133-.232.148-.43.05-.197-.1-.836-.308-1.592-.985-.59-.525-.985-1.175-1.103-1.372-.114-.198-.011-.304.088-.403.087-.088.197-.232.296-.346.1-.114.133-.198.198-.33.065-.134.034-.248-.015-.347-.05-.099-.445-1.076-.612-1.47-.16-.389-.323-.335-.445-.34-.114-.007-.247-.007-.38-.007a.73.73 0 0 0-.529.247c-.182.198-.691.677-.691 1.654s.71 1.916.81 2.049c.098.133 1.394 2.132 3.383 2.992.47.205.84.326 1.129.418.475.152.904.129 1.246.08.38-.058 1.171-.48 1.338-.943.164-.464.164-.86.114-.943-.049-.084-.182-.133-.38-.232" />
+          </svg>
+          <span>ENVIAR WHATSAPP MASIVO ({{ selectedCount }})</span>
+        </button>
+
+        <button
+          v-if="selectedCount > 0 && !bulkWaSending"
+          type="button"
+          @click="clearSelection"
+          class="inline-flex items-center px-2.5 py-2 rounded-lg text-[10px] font-semibold uppercase tracking-wider border border-neutral-300 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+        >
+          Limpiar ({{ selectedCount }})
+        </button>
+
+        <button
+          type="button"
+          @click="downloadExport('export-excel')"
+          class="inline-flex items-center justify-center px-3 py-2 bg-emerald-600 dark:bg-emerald-700 border border-transparent rounded-lg font-semibold text-[10px] text-white uppercase tracking-widest hover:bg-emerald-500 dark:hover:bg-emerald-600 transition-colors gap-1.5 shadow-sm"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-3.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m6.75 12-3-3m0 0-3 3m3-3v6m-1.5-15H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+          </svg>
+          EXCEL
+        </button>
+
+        <DangerButton @click="downloadExport('export-pdf')" class="inline-flex items-center justify-center px-3 py-2 gap-1.5 shadow-sm">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-3.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m.75 12 3 3m0 0 3-3m-3 3v-6m-1.5-9H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+          </svg>
+          PDF
+        </DangerButton>
       </div>
 
-      <button
+      <RouterLink
         v-if="auth.can('admin.recibos.print')"
-        type="button"
-        @click="openWaConnectionModal"
+        to="/admin/whatsapp"
+        title="Gestionar conexión WhatsApp"
         class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-[10px] font-semibold uppercase tracking-wider border transition-colors shadow-sm"
         :class="
           waStatus.isConnected
@@ -443,13 +661,13 @@ onBeforeUnmount(() => {
             waStatus.isConnected
               ? `WhatsApp Conectado (+${waStatus.user?.phone || ''})`
               : waStatus.status === 'QR_READY'
-                ? 'Vincular WhatsApp (QR Listo)'
+                ? 'Vincular WhatsApp (admin/whatsapp)'
                 : waStatus.status === 'OFFLINE'
                   ? 'WhatsApp Gateway Offline'
                   : 'Estado WhatsApp'
           }}
         </span>
-      </button>
+      </RouterLink>
     </div>
 
     <div class="w-full flex flex-wrap gap-2 mb-2">
@@ -490,30 +708,23 @@ onBeforeUnmount(() => {
           <option v-for="l in meta.locations" :key="l.id" :value="String(l.id)">{{ l.distrito }}</option>
         </select>
       </div>
-      <div class="flex items-end gap-2 ml-auto">
-        <button
-          type="button"
-          @click="downloadExport('export-excel')"
-          class="inline-flex items-center justify-center p-2 px-3 bg-emerald-600 dark:bg-emerald-700 border border-transparent rounded-xl font-semibold text-[10px] text-white uppercase tracking-widest hover:bg-emerald-500 dark:hover:bg-emerald-600 transition-colors gap-1 shadow-sm h-[38px] min-h-[38px]"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m6.75 12-3-3m0 0-3 3m3-3v6m-1.5-15H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
-          </svg>
-          EXCEL
-        </button>
-        <DangerButton @click="downloadExport('export-pdf')" class="inline-flex items-center justify-center px-3 h-[38px] min-h-[38px] gap-1 shadow-sm">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m.75 12 3 3m0 0 3-3m-3 3v-6m-1.5-9H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
-          </svg>
-          PDF
-        </DangerButton>
-      </div>
     </div>
 
     <div class="w-full block overflow-x-auto">
       <table class="w-full table text-[10px] border-collapse table-default">
         <thead class="bg-neutral-600 text-white">
           <tr>
+            <th class="w-10 text-center">
+              <input
+                type="checkbox"
+                :checked="allVisibleSelected"
+                :indeterminate.prop="someVisibleSelected && !allVisibleSelected"
+                :disabled="recibos.length === 0 || bulkWaSending"
+                @change="toggleSelectAll"
+                title="Marcar / Desmarcar todos"
+                class="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+              />
+            </th>
             <th>REGISTRADO</th>
             <th>SERIE</th>
             <th style="min-width: 230px;">CLIENTE</th>
@@ -529,12 +740,25 @@ onBeforeUnmount(() => {
         </thead>
         <tbody>
           <tr v-if="loading">
-            <td colspan="11" class="text-center py-6">Cargando...</td>
+            <td colspan="12" class="text-center py-6">Cargando...</td>
           </tr>
           <tr v-else-if="recibos.length === 0">
-            <td colspan="11" class="text-center py-6 text-gray-500">No se encontraron recibos</td>
+            <td colspan="12" class="text-center py-6 text-gray-500">No se encontraron recibos</td>
           </tr>
-          <tr v-for="item in recibos" :key="item.id">
+          <tr
+            v-for="item in recibos"
+            :key="item.id"
+            :class="{ 'bg-emerald-50/50 dark:bg-emerald-950/20': isReciboSelected(Number(item.id)) }"
+          >
+            <td class="text-center align-middle">
+              <input
+                type="checkbox"
+                :checked="isReciboSelected(Number(item.id))"
+                :disabled="bulkWaSending"
+                @change="toggleSelectRecibo(item)"
+                class="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+              />
+            </td>
             <td class="text-center uppercase">
               {{ formatDate(item.date) }}
               <p class="text-[10px] text-red-600">
@@ -545,6 +769,19 @@ onBeforeUnmount(() => {
             <td>
               <p>{{ item.client?.name }}</p>
               <p>{{ item.client?.document }}</p>
+              <p
+                v-if="item.network?.telefono"
+                class="text-green-600 dark:text-green-500 flex items-center gap-1 font-medium text-[11px] mt-0.5"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-3 h-3">
+                  <path
+                    fill-rule="evenodd"
+                    d="M1.5 4.5a3 3 0 013-3h1.372c.86 0 1.61.586 1.819 1.42l1.105 4.423a1.875 1.875 0 01-.694 1.955l-1.293.97c-.135.101-.164.249-.126.352a11.285 11.285 0 006.697 6.697c.103.038.25.009.352-.126l.97-1.293a1.875 1.875 0 011.955-.694l4.423 1.105c.834.209 1.42.959 1.42 1.82V19.5a3 3 0 01-3 3h-2.25C8.552 22.5 1.5 15.448 1.5 6.75V4.5z"
+                    clip-rule="evenodd"
+                  />
+                </svg>
+                {{ formatPhone(item.network.telefono) }}
+              </p>
               <p v-if="item.network?.direccion || item.network?.ubigeo" class="text-[10px] text-neutral-600 dark:text-neutral-400">
                 <template v-if="item.network?.direccion">{{ item.network.direccion }}</template>
                 <template v-if="item.network?.ubigeo">
@@ -701,6 +938,15 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="w-full">
+            <label>Seleccionar Dirección (Opcional)</label>
+            <select v-model="bulkForm.direccion" class="w-full block rounded-lg border-gray-300 text-xs !p-2">
+              <option value="">TODAS LAS DIRECCIONES</option>
+              <option v-for="dir in bulkDirecciones" :key="dir" :value="dir">{{ dir }}</option>
+            </select>
+            <InputError :messages="bulkErrors.direccion" />
+          </div>
+
+          <div class="w-full">
             <label>Tipo recibo</label>
             <select v-model="bulkForm.seriepago_id" class="w-full block rounded-lg border-gray-300 text-xs !p-2">
               <option value="">SELECCIONAR...</option>
@@ -791,11 +1037,11 @@ onBeforeUnmount(() => {
       </template>
     </DialogModal>
 
-    <!-- WhatsApp Baileys Modal (Link QR + Send Receipt PDF) -->
+    <!-- Enviar Recibo por WhatsApp Modal -->
     <DialogModal :show="showWaModal" max-width="lg" @close="showWaModal = false">
       <template #title>
         <h1 class="font-semibold text-[10px]">
-          {{ waTargetRecibo ? `ENVIAR RECIBO POR WHATSAPP — ${waTargetRecibo.seriecompleta}` : 'CONEXIÓN WHATSAPP GATEWAY (BAILEYS)' }}
+          ENVIAR RECIBO POR WHATSAPP — {{ waTargetRecibo?.seriecompleta || '' }}
         </h1>
         <button @click="showWaModal = false" class="rounded-md text-gray-700 p-2 dark:text-gray-400">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="3" stroke="currentColor" class="w-4 h-4">
@@ -805,60 +1051,33 @@ onBeforeUnmount(() => {
       </template>
       <template #content>
         <div class="space-y-3 text-xs">
-          <!-- Connection Status Banner -->
+          <!-- Informational Connection Banner (No QR / Management Controls here) -->
           <div
-            class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border"
+            class="p-2.5 rounded-xl border"
             :class="
               waStatus.isConnected
                 ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
-                : 'bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300'
+                : waStatus.status === 'OFFLINE'
+                  ? 'bg-red-50 dark:bg-red-500/10 border-red-200 dark:border-red-500/30 text-red-800 dark:text-red-300'
+                  : 'bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300'
             "
           >
-            <div>
-              <p class="font-semibold uppercase text-[10px]">
-                Estado: {{ waStatus.status }}
-              </p>
-              <p v-if="waStatus.isConnected && waStatus.user" class="text-[11px]">
-                Vinculado como: <strong>{{ waStatus.user.name }}</strong> (+{{ waStatus.user.phone }})
-              </p>
-              <p v-else-if="waStatus.message" class="text-[10px] opacity-90">
-                {{ waStatus.message }}
-              </p>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <SecondaryButton type="button" :disabled="waLoadingStatus" @click="fetchWhatsappStatus(false)">
-                ACTUALIZAR
-              </SecondaryButton>
-              <SecondaryButton v-if="waStatus.isConnected" type="button" @click="resetWhatsappSessions">
-                LIMPIAR SIGNAL
-              </SecondaryButton>
-              <DangerButton v-if="waStatus.isConnected" type="button" @click="disconnectWhatsapp">
-                DESVINCULAR
-              </DangerButton>
-            </div>
-          </div>
-
-          <!-- QR Code Scanner if not connected -->
-          <div v-if="!waStatus.isConnected" class="flex flex-col items-center justify-center p-4 rounded-xl border border-dashed border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-900">
-            <template v-if="waStatus.hasQr && waStatus.qrCode">
-              <p class="text-[11px] font-medium mb-2 text-center">
-                Escanea este código QR desde WhatsApp en tu teléfono (Dispositivos vinculados):
-              </p>
-              <img :src="waStatus.qrCode" alt="WhatsApp QR" class="w-56 h-56 rounded-lg border border-gray-200 bg-white p-1" />
-            </template>
-            <template v-else-if="waStatus.status === 'OFFLINE'">
-              <p class="text-center text-[11px] text-red-600 dark:text-red-400 font-medium">
-                El microservicio <code>whatsapp-service</code> no está respondiendo en el puerto configurado.
-              </p>
-              <p class="text-center text-[10px] text-gray-500 mt-1">
-                Inícialo con <code>npm start</code> en la carpeta <code>whatsapp-service/</code> o usa WhatsApp Web manual abajo.
-              </p>
-            </template>
-            <template v-else>
-              <p class="text-center text-[11px] text-gray-600 dark:text-gray-400">
-                Esperando generación de código QR desde Baileys...
-              </p>
-            </template>
+            <p class="font-semibold uppercase text-[10px]">
+              Estado WhatsApp: {{ waStatus.isConnected ? 'CONECTADO' : waStatus.status }}
+            </p>
+            <p v-if="waStatus.isConnected && waStatus.user" class="text-[11px] mt-0.5">
+              Vinculado como <strong>{{ waStatus.user.name }}</strong> (+{{ waStatus.user.phone }}). El recibo se enviará adjunto en PDF automáticamente.
+            </p>
+            <p v-else-if="waStatus.status === 'OFFLINE'" class="text-[11px] mt-0.5">
+              El microservicio de WhatsApp no está disponible en este momento. Puedes revisar su estado en
+              <RouterLink to="/admin/whatsapp" @click="showWaModal = false" class="underline font-semibold">admin/whatsapp</RouterLink>
+              o utilizar el envío manual por WhatsApp Web abajo.
+            </p>
+            <p v-else class="text-[11px] mt-0.5">
+              No hay una sesión de WhatsApp vinculada actualmente. Para vincular o gestionar tu cuenta ingresa a
+              <RouterLink to="/admin/whatsapp" @click="showWaModal = false" class="underline font-semibold">admin/whatsapp</RouterLink>,
+              o utiliza el envío manual por WhatsApp Web abajo.
+            </p>
           </div>
 
           <!-- Send Receipt Form -->

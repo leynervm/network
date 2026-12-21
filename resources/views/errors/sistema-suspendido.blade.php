@@ -243,7 +243,7 @@
 
                 <div class="suspended-badge">
                     <span class="suspended-dot"></span>
-                    <span>{{ ($acceso && (int) $acceso->status === \App\Models\Acceso::BAJA) ? 'Sistema de Baja' : 'Servicio Suspendido' }}</span>
+                    <span>{{ ($acceso && (string) $acceso->access === \App\Models\Acceso::BAJA) ? 'Sistema de Baja' : 'Servicio Suspendido' }}</span>
                 </div>
 
                 <h1 class="suspended-title">
@@ -251,7 +251,7 @@
                 </h1>
 
                 <p class="suspended-desc">
-                    {{ $acceso?->description ?: 'El acceso al sistema se encuentra temporalmente deshabilitado o suspendido. Por favor, comuníquese con el administrador o soporte técnico para restablecer el servicio.' }}
+                    {{ $acceso?->descripcion ?: 'El acceso al sistema se encuentra temporalmente deshabilitado o suspendido. Por favor, comuníquese con el administrador o soporte técnico para restablecer el servicio.' }}
                 </p>
 
                 <div class="suspended-divider"></div>

@@ -1,6 +1,9 @@
 <script setup lang="ts">
 defineProps<{
   show: boolean;
+  title?: string;
+  subtitle?: string;
+  detail?: string;
 }>();
 </script>
 
@@ -13,8 +16,22 @@ defineProps<{
     leave-from-class="opacity-100"
     leave-to-class="opacity-0"
   >
-    <div v-if="show" class="preloader">
+    <div v-if="show" class="preloader flex-col gap-4 px-4">
       <div class="loader loader-next"></div>
+      <div
+        v-if="title || subtitle || detail"
+        class="max-w-md w-full rounded-2xl border border-neutral-200 dark:border-neutral-700 bg-white/95 dark:bg-neutral-900/95 px-5 py-3.5 text-center shadow-lg"
+      >
+        <p v-if="title" class="text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-100">
+          {{ title }}
+        </p>
+        <p v-if="subtitle" class="mt-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+          {{ subtitle }}
+        </p>
+        <p v-if="detail" class="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+          {{ detail }}
+        </p>
+      </div>
     </div>
   </Transition>
 </template>

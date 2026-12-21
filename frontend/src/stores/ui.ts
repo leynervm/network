@@ -4,6 +4,9 @@ import { computed, ref } from 'vue';
 export const useUiStore = defineStore('ui', () => {
   const pendingRequests = ref(0);
   const isGlobalLoading = computed(() => pendingRequests.value > 0);
+  const loadingTitle = ref('');
+  const loadingSubtitle = ref('');
+  const loadingDetail = ref('');
 
   function startLoading() {
     pendingRequests.value++;
@@ -13,6 +16,18 @@ export const useUiStore = defineStore('ui', () => {
     if (pendingRequests.value > 0) {
       pendingRequests.value--;
     }
+  }
+
+  function setLoadingInfo(info?: { title?: string; subtitle?: string; detail?: string } | null) {
+    loadingTitle.value = info?.title || '';
+    loadingSubtitle.value = info?.subtitle || '';
+    loadingDetail.value = info?.detail || '';
+  }
+
+  function clearLoadingInfo() {
+    loadingTitle.value = '';
+    loadingSubtitle.value = '';
+    loadingDetail.value = '';
   }
   const dark = ref(
     localStorage.getItem('theme') === 'dark' ||
@@ -55,8 +70,13 @@ export const useUiStore = defineStore('ui', () => {
     sidebarOpen,
     mobileOpen,
     isGlobalLoading,
+    loadingTitle,
+    loadingSubtitle,
+    loadingDetail,
     startLoading,
     stopLoading,
+    setLoadingInfo,
+    clearLoadingInfo,
     toggleDark,
     toggleSidebar,
     toggleMobileSidebar,

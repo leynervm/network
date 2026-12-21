@@ -12,12 +12,13 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('accesos', function (Blueprint $table) {
-            $table->unsignedBigInteger('id')->autoIncrement();
-            $table->dateTime('date');
-            $table->tinyInteger('status');
-            $table->text('description')->nullable();
-            $table->unsignedBigInteger('user_id')->nullable();
-            $table->foreign('user_id')->references('id')->on('users')->nullOnDelete();
+            $table->tinyIncrements('id')->unsigned();
+            $table->integer('access')->default(0);
+            $table->unsignedTinyInteger('limitsucursals')->default(2)->nullable();
+            // $table->integer('adminbusiness')->default(0);
+            $table->integer('validatemail')->default(0);
+            $table->string('dominio', 255)->nullable();
+            $table->integer('descripcion')->nullable();
         });
     }
 

@@ -127,11 +127,6 @@ class User extends Authenticatable
         'profile_photo_url',
     ];
 
-    public function accesos()
-    {
-        return $this->hasMany(Acceso::class);
-    }
-
     public function networks()
     {
         return $this->hasMany(Network::class);

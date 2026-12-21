@@ -46,20 +46,20 @@ class FortifyServiceProvider extends ServiceProvider
         });
 
         Fortify::authenticateUsing(function (Request $request) {
-            $ultimoAcceso = Acceso::latestAccess();
+            $acceso = Acceso::first();
 
-            if (!$ultimoAcceso) {
+            if (!$acceso) {
                 throw ValidationException::withMessages([
                     'acceso' => ['Acceso al sistema se encuentra restringido. Comunicarse con el administrador.'],
                 ]);
             }
 
-            if ($ultimoAcceso->suspended()) {
-                $prefix = (int) $ultimoAcceso->status === Acceso::BAJA
+            if ($acceso->suspended()) {
+                $prefix = (string) $acceso->access === Acceso::BAJA
                     ? 'El sistema ha sido dado de baja. '
                     : 'El sistema se encuentra suspendido. ';
                 throw ValidationException::withMessages([
-                    'acceso' => [$prefix . ($ultimoAcceso->description ?: 'No puedes iniciar sesión en este momento.')],
+                    'acceso' => [$prefix . ($acceso->descripcion ?: 'No puedes iniciar sesión en este momento.')],
                 ]);
             }
 

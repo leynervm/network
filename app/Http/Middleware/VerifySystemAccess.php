@@ -15,7 +15,7 @@ class VerifySystemAccess
     public function handle(Request $request, Closure $next): Response
     {
         try {
-            $acceso = Acceso::latestAccess();
+            $acceso = Acceso::first();
         } catch (\Throwable $e) {
             return $next($request);
         }
@@ -37,7 +37,7 @@ class VerifySystemAccess
         if (!$hasAccess) {
             if ($request->expectsJson()) {
                 return response()->json([
-                    'message' => $acceso?->description ?: 'El acceso al sistema se encuentra deshabilitado o suspendido.',
+                    'message' => $acceso?->descripcion ?: 'El acceso al sistema se encuentra deshabilitado o suspendido.',
                 ], 503);
             }
 

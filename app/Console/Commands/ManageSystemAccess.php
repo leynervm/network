@@ -12,10 +12,11 @@ class ManageSystemAccess extends Command
      *
      * @var string
      */
-    protected $signature = 'system:access
+    protected $signature = 'system:access 
                             {action? : Acción a ejecutar: Activar, Suspender o Baja}
-                            {--description= : Descripción o motivo del evento}
-                            {--user= : ID del usuario que ejecuta la acción}';
+                            {--limitsucursals= : Límite de sucursales (dejar vacío para ilimitado)}
+                            {--validatemail= : Validación de correo (1 o 0)}
+                            {--dominio= : Dominio permitido}';
 
     /**
      * The console command description.
@@ -52,22 +53,51 @@ class ManageSystemAccess extends Command
             default => Acceso::ACTIVO,
         };
 
-        $description = $this->option('description');
-        if ($description === null && !$this->argument('action')) {
-            $description = $this->ask('Ingresa una descripción del evento (opcional)');
+        $acceso = Acceso::first();
+
+        $limitOption = $this->option('limitsucursals');
+        if ($limitOption === null && !$this->argument('action')) {
+            $currentLimit = $acceso ? ($acceso->limitsucursals ?? 'Ilimitado') : Acceso::LIMIT_SUCURSALS;
+            $limitInput = $this->ask("Límite de sucursales permitidas [Actual: {$currentLimit}] (dejar vacío para ilimitado)", $currentLimit === 'Ilimitado' ? '' : $currentLimit);
+            $limitsucursals = (trim($limitInput) === '' || strtolower($limitInput) === 'ilimitado') ? null : (int) $limitInput;
+        } elseif ($limitOption !== null) {
+            $limitsucursals = (trim($limitOption) === '' || strtolower($limitOption) === 'ilimitado') ? null : (int) $limitOption;
+        } else {
+            $limitsucursals = $acceso ? $acceso->limitsucursals : Acceso::LIMIT_SUCURSALS;
         }
 
-        $userId = $this->option('user');
-        if ($userId === null && !$this->argument('action')) {
-            $userId = $this->ask('Ingresa el ID del usuario que ejecuta la acción (dejar vacío si no aplica)');
+        $validateMailOption = $this->option('validatemail');
+        if ($validateMailOption === null && !$this->argument('action')) {
+            $validateMail = $this->confirm('¿Deseas activar la validación de correo electrónico?', $acceso ? (bool) $acceso->validatemail : false) ? 1 : 0;
+        } elseif ($validateMailOption !== null) {
+            $validateMail = (int) $validateMailOption;
+        } else {
+            $validateMail = $acceso ? $acceso->validatemail : 0;
         }
 
-        $acceso = Acceso::create([
-            'status' => $statusCode,
-            'description' => ($description !== null && trim($description) !== '') ? trim($description) : null,
-            'date' => now('America/Lima'),
-            'user_id' => $userId ? (int) $userId : null,
-        ]);
+        $dominioOption = $this->option('dominio');
+        if ($dominioOption === null && !$this->argument('action')) {
+            $currentDomain = $acceso ? ($acceso->dominio ?? 'Ninguno') : 'Ninguno';
+            $dominio = $this->ask("Dominio permitido (opcional) [Actual: {$currentDomain}]", $currentDomain === 'Ninguno' ? '' : $currentDomain);
+            $dominio = trim($dominio) !== '' ? trim($dominio) : null;
+        } elseif ($dominioOption !== null) {
+            $dominio = trim($dominioOption) !== '' ? trim($dominioOption) : null;
+        } else {
+            $dominio = $acceso ? $acceso->dominio : null;
+        }
+
+        $data = [
+            'access' => $statusCode,
+            'limitsucursals' => $limitsucursals,
+            'validatemail' => $validateMail,
+            'dominio' => $dominio,
+        ];
+
+        if ($acceso) {
+            $acceso->update($data);
+        } else {
+            $acceso = Acceso::create($data);
+        }
 
         $statusLabel = match ($statusCode) {
             Acceso::ACTIVO => '<fg=green;options=bold>ACTIVO</>',
@@ -82,10 +112,9 @@ class ManageSystemAccess extends Command
             ['Campo', 'Valor Configurado'],
             [
                 ['Estado de Acceso', $statusLabel],
-                ['Código de Estado', (string) $statusCode],
-                ['Descripción', $acceso->description ?: 'Ninguna'],
-                ['Usuario ID', $acceso->user_id ? (string) $acceso->user_id : 'Sistema / CLI'],
-                ['Fecha', $acceso->date->format('Y-m-d H:i:s')],
+                ['Límite de Sucursales', $limitsucursals === null ? 'Ilimitado' : $limitsucursals],
+                ['Validación de Correo', $validateMail ? 'Activada' : 'Desactivada'],
+                ['Dominio Permitido', $dominio ?: 'Ninguno (Todos)'],
             ]
         );
 

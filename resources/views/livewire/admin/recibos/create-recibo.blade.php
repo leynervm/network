@@ -19,7 +19,7 @@
                     <x-label value="Tipo servicio" />
                     <div class="w-full flex flex-wrap gap-2">
                         <div>
-                            <x-input class="hidden peer" type="radio" name="type" wire:model.defer="type" id="todos"
+                            <x-input class="hidden peer" type="radio" name="type" wire:model="type" id="todos"
                                 value="TODOS" />
                             <label for="todos"
                                 class="inline-flex items-center cursor-pointer px-2.5 py-2 peer-checked:bg-neutral-600 dark:peer-checked:bg-neutral-700 border border-gray-300 dark:border-neutral-700 rounded-lg font-semibold text-[10px] peer-checked:text-white uppercase tracking-widest peer-hover:bg-neutral-500 dark:peer-hover:bg-neutral-600 peer-hover:text-white peer-focus:bg-neutral-600 peer-active:bg-neutral-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-neutral-500 peer-focus:ring-offset-2 transition ease-in-out duration-150 text-gray-700 dark:text-gray-300">
@@ -28,7 +28,7 @@
                         </div>
 
                         <div>
-                            <x-input class="hidden peer" type="radio" name="type" wire:model.defer="type" id="tv"
+                            <x-input class="hidden peer" type="radio" name="type" wire:model="type" id="tv"
                                 value="{{ \App\Models\Network::TV }}" />
                             <label for="tv"
                                 class="inline-flex items-center cursor-pointer px-2.5 py-2 peer-checked:bg-neutral-600 dark:peer-checked:bg-neutral-700 border border-gray-300 dark:border-neutral-700 rounded-lg font-semibold text-[10px] peer-checked:text-white uppercase tracking-widest peer-hover:bg-neutral-500 dark:peer-hover:bg-neutral-600 peer-hover:text-white peer-focus:bg-neutral-600 peer-active:bg-neutral-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-neutral-500 peer-focus:ring-offset-2 transition ease-in-out duration-150 text-gray-700 dark:text-gray-300">
@@ -36,7 +36,7 @@
                             </label>
                         </div>
                         <div>
-                            <x-input class="hidden peer" type="radio" name="type" wire:model.defer="type" id="fibra"
+                            <x-input class="hidden peer" type="radio" name="type" wire:model="type" id="fibra"
                                 value="{{ \App\Models\Network::FIBRA }}" />
                             <label for="fibra"
                                 class="inline-flex items-center cursor-pointer px-2.5 py-2 peer-checked:bg-neutral-600 dark:peer-checked:bg-neutral-700 border border-gray-300 dark:border-neutral-700 rounded-lg font-semibold text-[10px] peer-checked:text-white uppercase tracking-widest peer-hover:bg-neutral-500 dark:peer-hover:bg-neutral-600 peer-hover:text-white peer-focus:bg-neutral-600 peer-active:bg-neutral-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-neutral-500 peer-focus:ring-offset-2 transition ease-in-out duration-150 text-gray-700 dark:text-gray-300">
@@ -44,7 +44,7 @@
                             </label>
                         </div>
                         <div>
-                            <x-input class="hidden peer" type="radio" name="type" wire:model.defer="type" id="fibra_tv"
+                            <x-input class="hidden peer" type="radio" name="type" wire:model="type" id="fibra_tv"
                                 value="{{ \App\Models\Network::FIBRA_TV }}" />
                             <label for="fibra_tv"
                                 class="inline-flex items-center cursor-pointer px-2.5 py-2 peer-checked:bg-neutral-600 dark:peer-checked:bg-neutral-700 border border-gray-300 dark:border-neutral-700 rounded-lg font-semibold text-[10px] peer-checked:text-white uppercase tracking-widest peer-hover:bg-neutral-500 dark:peer-hover:bg-neutral-600 peer-hover:text-white peer-focus:bg-neutral-600 peer-active:bg-neutral-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-neutral-500 peer-focus:ring-offset-2 transition ease-in-out duration-150 text-gray-700 dark:text-gray-300">
@@ -52,7 +52,7 @@
                             </label>
                         </div>
                         <div>
-                            <x-input class="hidden peer" type="radio" name="type" wire:model.defer="type" id="satelital"
+                            <x-input class="hidden peer" type="radio" name="type" wire:model="type" id="satelital"
                                 value="{{ \App\Models\Network::SATELITAL }}" />
                             <label for="satelital"
                                 class="inline-flex items-center cursor-pointer px-2.5 py-2 peer-checked:bg-neutral-600 dark:peer-checked:bg-neutral-700 border border-gray-300 dark:border-neutral-700 rounded-lg font-semibold text-[10px] peer-checked:text-white uppercase tracking-widest peer-hover:bg-neutral-500 dark:peer-hover:bg-neutral-600 peer-hover:text-white peer-focus:bg-neutral-600 peer-active:bg-neutral-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-neutral-500 peer-focus:ring-offset-2 transition ease-in-out duration-150 text-gray-700 dark:text-gray-300">
@@ -76,7 +76,7 @@
 
                 <div class="w-full">
                     <x-label value="Seleccionar Lugar (Opcional)" />
-                    <select class="w-full block rounded-lg border-gray-300 text-xs !p-2" wire:model.defer="ubigeo_id">
+                    <select class="w-full block rounded-lg border-gray-300 text-xs !p-2" wire:model.lazy="ubigeo_id">
                         <option value="">TODOS LOS LUGARES</option>
                         @if (count($locations) > 0)
                             @foreach ($locations as $id => $district)
@@ -85,6 +85,17 @@
                         @endif
                     </select>
                     <x-input-error for="ubigeo_id" />
+                </div>
+
+                <div class="w-full">
+                    <x-label value="Seleccionar Dirección (Opcional)" />
+                    <select class="w-full block rounded-lg border-gray-300 text-xs !p-2" wire:model.defer="direccion">
+                        <option value="">TODAS LAS DIRECCIONES</option>
+                        @foreach ($direcciones as $dir)
+                            <option value="{{ $dir }}">{{ $dir }}</option>
+                        @endforeach
+                    </select>
+                    <x-input-error for="direccion" />
                 </div>
 
                 <div class="w-full ">
