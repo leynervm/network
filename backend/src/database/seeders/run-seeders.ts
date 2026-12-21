@@ -152,10 +152,9 @@ async function seedUsers() {
   if (existingAcceso === 0) {
     await accesoRepo.save(
       accesoRepo.create({
-        date: new Date(),
-        status: 1,
-        description: 'Sistema activo',
-        user_id: admin.id,
+        access: Acceso.ACTIVO,
+        limitsucursals: Acceso.LIMIT_SUCURSALS,
+        validatemail: 0,
       })
     );
   }

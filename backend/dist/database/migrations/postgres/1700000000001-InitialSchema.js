@@ -81,11 +81,12 @@ class InitialSchema1700000000001 {
       );
 
       CREATE TABLE IF NOT EXISTS "accesos" (
-        "id" BIGSERIAL PRIMARY KEY,
-        "date" TIMESTAMP NOT NULL,
-        "status" SMALLINT NOT NULL,
-        "description" TEXT NULL,
-        "user_id" BIGINT NULL REFERENCES "users"("id") ON DELETE SET NULL
+        "id" SMALLSERIAL PRIMARY KEY,
+        "access" INTEGER NOT NULL DEFAULT 0,
+        "limitsucursals" SMALLINT NULL DEFAULT 2,
+        "validatemail" INTEGER NOT NULL DEFAULT 0,
+        "dominio" VARCHAR(255) NULL,
+        "descripcion" INTEGER NULL
       );
 
       CREATE TABLE IF NOT EXISTS "ubigeos" (

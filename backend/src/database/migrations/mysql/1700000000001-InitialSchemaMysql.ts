@@ -87,12 +87,12 @@ export class InitialSchemaMysql1700000000001 implements MigrationInterface {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
       `CREATE TABLE IF NOT EXISTS \`accesos\` (
-        \`id\` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-        \`date\` DATETIME NOT NULL,
-        \`status\` SMALLINT NOT NULL,
-        \`description\` TEXT NULL,
-        \`user_id\` BIGINT UNSIGNED NULL,
-        CONSTRAINT \`fk_accesos_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`) ON DELETE SET NULL
+        \`id\` TINYINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        \`access\` INT NOT NULL DEFAULT 0,
+        \`limitsucursals\` TINYINT UNSIGNED NULL DEFAULT 2,
+        \`validatemail\` INT NOT NULL DEFAULT 0,
+        \`dominio\` VARCHAR(255) NULL,
+        \`descripcion\` INT NULL
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
       `CREATE TABLE IF NOT EXISTS \`ubigeos\` (

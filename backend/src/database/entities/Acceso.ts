@@ -2,41 +2,50 @@ import {
   Entity,
   PrimaryGeneratedColumn,
   Column,
-  ManyToOne,
-  JoinColumn,
 } from 'typeorm';
-import { User } from './User';
 
 @Entity({ name: 'accesos' })
 export class Acceso {
   static readonly SUSPENDIDO = 0;
   static readonly ACTIVO = 1;
   static readonly BAJA = 2;
+  static readonly LIMIT_SUCURSALS = 2;
 
-  @PrimaryGeneratedColumn({ type: 'bigint' })
+  @PrimaryGeneratedColumn({ type: 'smallint', unsigned: true })
   id: number;
 
-  @Column({ type: 'timestamp' })
-  date: Date;
+  @Column({ type: 'int', default: 0 })
+  access: number;
 
-  @Column({ type: 'smallint' })
-  status: number;
+  @Column({ type: 'smallint', unsigned: true, nullable: true, default: 2 })
+  limitsucursals: number | null;
 
-  @Column({ type: 'text', nullable: true })
-  description: string | null;
+  @Column({ type: 'int', default: 0 })
+  validatemail: number;
 
-  @Column({ type: 'bigint', nullable: true })
-  user_id: number | null;
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  dominio: string | null;
 
-  @ManyToOne(() => User, (user) => user.accesos, { onDelete: 'SET NULL' })
-  @JoinColumn({ name: 'user_id' })
-  user: User | null;
+  @Column({ type: 'int', nullable: true })
+  descripcion: number | null;
 
   isActive(): boolean {
-    return Number(this.status) === Acceso.ACTIVO;
+    return Number(this.access) === Acceso.ACTIVO;
+  }
+
+  hasAccess(): boolean {
+    return Number(this.access) === Acceso.ACTIVO;
   }
 
   isSuspended(): boolean {
-    return Number(this.status) !== Acceso.ACTIVO;
+    return Number(this.access) !== Acceso.ACTIVO;
+  }
+
+  verifyemail(): boolean {
+    return Number(this.validatemail) === Acceso.ACTIVO;
+  }
+
+  unlimit(): boolean {
+    return this.limitsucursals === null || this.limitsucursals === undefined;
   }
 }

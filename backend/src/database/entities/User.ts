@@ -8,7 +8,6 @@ import {
   ManyToMany,
   JoinTable,
 } from 'typeorm';
-import { Acceso } from './Acceso';
 import { Network } from './Network';
 import { Role } from './Role';
 import { Permission } from './Permission';
@@ -59,9 +58,6 @@ export class User {
 
   @UpdateDateColumn({ type: 'timestamp', nullable: true })
   updated_at: Date;
-
-  @OneToMany(() => Acceso, (acceso) => acceso.user)
-  accesos: Acceso[];
 
   @OneToMany(() => Network, (network) => network.user)
   networks: Network[];

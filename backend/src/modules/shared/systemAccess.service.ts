@@ -10,12 +10,12 @@ export interface SystemAccessState {
 
 export async function getSystemAccessState(): Promise<SystemAccessState> {
   const repo = AppDataSource.getRepository(Acceso);
-  const ultimoAcceso = await repo.findOne({
+  const acceso = await repo.findOne({
     where: {},
-    order: { id: 'DESC' },
+    order: { id: 'ASC' },
   });
 
-  if (!ultimoAcceso) {
+  if (!acceso) {
     return {
       hasAccess: false,
       status: Acceso.SUSPENDIDO,
@@ -24,24 +24,29 @@ export async function getSystemAccessState(): Promise<SystemAccessState> {
     };
   }
 
-  if (ultimoAcceso.isSuspended()) {
+  const descStr =
+    acceso.descripcion !== null && acceso.descripcion !== undefined
+      ? String(acceso.descripcion)
+      : null;
+
+  if (acceso.isSuspended()) {
     const prefix =
-      Number(ultimoAcceso.status) === Acceso.BAJA
+      Number(acceso.access) === Acceso.BAJA
         ? 'El sistema ha sido dado de baja. '
         : 'El sistema se encuentra suspendido. ';
-    const desc = ultimoAcceso.description || 'No puedes iniciar sesión en este momento.';
+    const desc = descStr || 'No puedes iniciar sesión en este momento.';
     return {
       hasAccess: false,
-      status: Number(ultimoAcceso.status),
-      description: ultimoAcceso.description,
+      status: Number(acceso.access),
+      description: descStr,
       message: `${prefix}${desc}`,
     };
   }
 
   return {
     hasAccess: true,
-    status: Number(ultimoAcceso.status),
-    description: ultimoAcceso.description,
+    status: Number(acceso.access),
+    description: descStr,
     message: 'Acceso al sistema activo.',
   };
 }

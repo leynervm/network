@@ -12,51 +12,59 @@ var Acceso_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Acceso = void 0;
 const typeorm_1 = require("typeorm");
-const User_1 = require("./User");
 let Acceso = class Acceso {
     static { Acceso_1 = this; }
     static SUSPENDIDO = 0;
     static ACTIVO = 1;
     static BAJA = 2;
+    static LIMIT_SUCURSALS = 2;
     id;
-    date;
-    status;
-    description;
-    user_id;
-    user;
+    access;
+    limitsucursals;
+    validatemail;
+    dominio;
+    descripcion;
     isActive() {
-        return Number(this.status) === Acceso_1.ACTIVO;
+        return Number(this.access) === Acceso_1.ACTIVO;
+    }
+    hasAccess() {
+        return Number(this.access) === Acceso_1.ACTIVO;
     }
     isSuspended() {
-        return Number(this.status) !== Acceso_1.ACTIVO;
+        return Number(this.access) !== Acceso_1.ACTIVO;
+    }
+    verifyemail() {
+        return Number(this.validatemail) === Acceso_1.ACTIVO;
+    }
+    unlimit() {
+        return this.limitsucursals === null || this.limitsucursals === undefined;
     }
 };
 exports.Acceso = Acceso;
 __decorate([
-    (0, typeorm_1.PrimaryGeneratedColumn)({ type: 'bigint' }),
+    (0, typeorm_1.PrimaryGeneratedColumn)({ type: 'smallint', unsigned: true }),
     __metadata("design:type", Number)
 ], Acceso.prototype, "id", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ type: 'timestamp' }),
-    __metadata("design:type", Date)
-], Acceso.prototype, "date", void 0);
-__decorate([
-    (0, typeorm_1.Column)({ type: 'smallint' }),
+    (0, typeorm_1.Column)({ type: 'int', default: 0 }),
     __metadata("design:type", Number)
-], Acceso.prototype, "status", void 0);
+], Acceso.prototype, "access", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ type: 'text', nullable: true }),
+    (0, typeorm_1.Column)({ type: 'smallint', unsigned: true, nullable: true, default: 2 }),
     __metadata("design:type", Object)
-], Acceso.prototype, "description", void 0);
+], Acceso.prototype, "limitsucursals", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ type: 'bigint', nullable: true }),
-    __metadata("design:type", Object)
-], Acceso.prototype, "user_id", void 0);
+    (0, typeorm_1.Column)({ type: 'int', default: 0 }),
+    __metadata("design:type", Number)
+], Acceso.prototype, "validatemail", void 0);
 __decorate([
-    (0, typeorm_1.ManyToOne)(() => User_1.User, (user) => user.accesos, { onDelete: 'SET NULL' }),
-    (0, typeorm_1.JoinColumn)({ name: 'user_id' }),
+    (0, typeorm_1.Column)({ type: 'varchar', length: 255, nullable: true }),
     __metadata("design:type", Object)
-], Acceso.prototype, "user", void 0);
+], Acceso.prototype, "dominio", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'int', nullable: true }),
+    __metadata("design:type", Object)
+], Acceso.prototype, "descripcion", void 0);
 exports.Acceso = Acceso = Acceso_1 = __decorate([
     (0, typeorm_1.Entity)({ name: 'accesos' })
 ], Acceso);

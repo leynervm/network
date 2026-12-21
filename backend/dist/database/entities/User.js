@@ -11,7 +11,6 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.User = void 0;
 const typeorm_1 = require("typeorm");
-const Acceso_1 = require("./Acceso");
 const Network_1 = require("./Network");
 const Role_1 = require("./Role");
 const Permission_1 = require("./Permission");
@@ -32,7 +31,6 @@ let User = class User {
     profile_photo_path;
     created_at;
     updated_at;
-    accesos;
     networks;
     roles;
     permissions;
@@ -94,10 +92,6 @@ __decorate([
     (0, typeorm_1.UpdateDateColumn)({ type: 'timestamp', nullable: true }),
     __metadata("design:type", Date)
 ], User.prototype, "updated_at", void 0);
-__decorate([
-    (0, typeorm_1.OneToMany)(() => Acceso_1.Acceso, (acceso) => acceso.user),
-    __metadata("design:type", Array)
-], User.prototype, "accesos", void 0);
 __decorate([
     (0, typeorm_1.OneToMany)(() => Network_1.Network, (network) => network.user),
     __metadata("design:type", Array)
