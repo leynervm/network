@@ -42,9 +42,18 @@
         <div class="w-full max-w-48">
             <x-label value="Seleccionar Lugar" />
             <x-select-input class="w-full" wire:model.lazy="searchlocation">
-                <option value="">TODOS LOS LUGARES</option>
+                <option value="">TODOS</option>
                 @foreach ($locations as $id => $district)
                     <option value="{{ $id }}">{{ $district }}</option>
+                @endforeach
+            </x-select-input>
+        </div>
+        <div class="w-full max-w-48">
+            <x-label value="Seleccionar Dirección" />
+            <x-select-input class="w-full" wire:model.lazy="searchdireccion">
+                <option value="">TODOS</option>
+                @foreach ($direcciones as $dir)
+                    <option value="{{ $dir }}">{{ $dir }}</option>
                 @endforeach
             </x-select-input>
         </div>
@@ -454,7 +463,7 @@
                         <x-input-error for="network.ubigeo_id" />
                     </div>
                     <div class="w-full">
-                        <x-label value="Dirección de instalación" />
+                        <x-label value="Lugar / Dirección instalación" />
                         <x-input class="w-full block" wire:model.defer="network.direccion" />
                         <x-input-error for="network.direccion" />
                     </div>

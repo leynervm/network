@@ -31,8 +31,8 @@
                                 onkeydown="return (event.key >= '0' && event.key <= '9') || ['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Enter', 'Home', 'End'].includes(event.key) || event.ctrlKey || event.metaKey" />
                             <x-button class="text-white !px-2 flex-shrink-0 !p-1.5" wire:click="buscar"
                                 wire:loading.attr="disabled" type="button">
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
-                                    stroke-width="2" stroke="currentColor" class="size-4 block mx-auto">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
+                                    stroke="currentColor" class="size-4 block mx-auto">
                                     <path
                                         d="M16.6725 16.6412L21 21M19 11C19 15.4183 15.4183 19 11 19C6.58172 19 3 15.4183 3 11C3 6.58172 6.58172 3 11 3C15.4183 3 19 6.58172 19 11Z" />
                                 </svg>
@@ -100,7 +100,8 @@
                             <x-label value="1. Seleccionar OLT"
                                 class="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5" />
                             @if (count($olts) > 0)
-                                <x-ubigeo-select wire:model="olt_id" wire:key="create-select-olt" :options="$olts" :searchable="false" placeholder="SELECCIONAR OLT..." class="w-full" />
+                                <x-ubigeo-select wire:model="olt_id" wire:key="create-select-olt" :options="$olts"
+                                    :searchable="false" placeholder="SELECCIONAR OLT..." class="w-full" />
                             @else
                                 <p class="text-xs text-gray-400">No hay OLTs registradas.</p>
                             @endif
@@ -111,7 +112,8 @@
                         <div>
                             <x-label value="2. Seleccionar Splitter"
                                 class="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5" />
-                            <x-ubigeo-select wire:model="spliter_id" wire:key="create-select-splitter" :options="$spliters" :searchable="true" placeholder="SELECCIONAR SPLITTER..." class="w-full" />
+                            <x-ubigeo-select wire:model="spliter_id" wire:key="create-select-splitter" :options="$spliters"
+                                :searchable="true" placeholder="SELECCIONAR SPLITTER..." class="w-full" />
                             <x-input-error for="spliter_id" />
                         </div>
 
@@ -119,7 +121,8 @@
                         <div>
                             <x-label value="3. Seleccionar Caja NAP"
                                 class="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5" />
-                            <x-ubigeo-select wire:model="boxnav_id" wire:key="create-select-boxnav" :options="$boxnavs" :searchable="false" placeholder="SELECCIONAR CAJA NAP..." class="w-full" />
+                            <x-ubigeo-select wire:model="boxnav_id" wire:key="create-select-boxnav" :options="$boxnavs"
+                                :searchable="false" placeholder="SELECCIONAR CAJA NAP..." class="w-full" />
                             <x-input-error for="boxnav_id" />
                         </div>
 
@@ -127,7 +130,9 @@
                         <div>
                             <x-label value="4. Seleccionar Puerto"
                                 class="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5" />
-                            <x-ubigeo-select wire:model="portboxnav_id" wire:key="create-select-portboxnav" :options="$portboxnavs" :searchable="false" placeholder="SELECCIONAR PUERTO..." class="w-full" />
+                            <x-ubigeo-select wire:model="portboxnav_id" wire:key="create-select-portboxnav"
+                                :options="$portboxnavs" :searchable="false" placeholder="SELECCIONAR PUERTO..."
+                                class="w-full" />
                             <x-input-error for="portboxnav_id" />
                         </div>
                     </div>
@@ -136,7 +141,8 @@
                         wire:loading.class="opacity-60 pointer-events-none filter blur-[1.5px]"
                         wire:target="type, antena_id" class="w-full transition-all duration-200">
                         <x-label value="Seleccionar Antena (Inalámbrico / Radio)" />
-                        <x-ubigeo-select wire:model.defer="antena_id" wire:key="create-select-antena" :options="$antenas" :searchable="false" placeholder="SELECCIONAR ANTENA..." class="w-full block mt-1.5" />
+                        <x-ubigeo-select wire:model.defer="antena_id" wire:key="create-select-antena" :options="$antenas"
+                            :searchable="false" placeholder="SELECCIONAR ANTENA..." class="w-full block mt-1.5" />
                         <x-input-error for="antena_id" />
                     </div>
                 @endif
@@ -160,15 +166,13 @@
                     </div>
                     <div class="w-full">
                         <x-label value="Precio" />
-                        <x-input class="w-full block" wire:model.defer="price" type="number" min="0"
-                            step="0.01" />
+                        <x-input class="w-full block" wire:model.defer="price" type="number" min="0" step="0.01" />
                         <x-input-error for="price" />
                     </div>
 
                     <div class="w-full">
                         <x-label value="Fecha alta" />
-                        <x-input class="w-full block" wire:model.defer="date" type="date"
-                            value="{{ $date }}" />
+                        <x-input class="w-full block" wire:model.defer="date" type="date" value="{{ $date }}" />
                         <x-input-error for="date" />
                     </div>
                 </div>
@@ -180,7 +184,7 @@
                         <x-input-error for="ubigeo_id" />
                     </div>
                     <div class="w-full">
-                        <x-label value="Dirección de instalación" />
+                        <x-label value="Lugar / Dirección instalación" />
                         <x-input class="w-full block" wire:model.defer="direccion" />
                         <x-input-error for="direccion" />
                     </div>
@@ -200,16 +204,15 @@
                                     <button type="button" @click="searchPlace"
                                         class="p-1.5 mr-0.5 text-gray-500 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
                                         <svg x-show="!isSearching" xmlns="http://www.w3.org/2000/svg"
-                                            class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24"
-                                            stroke="currentColor">
+                                            class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                                 d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                                         </svg>
                                         <svg x-show="isSearching" style="display: none;"
                                             class="animate-spin h-3.5 w-3.5 text-blue-500"
                                             xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                            <circle class="opacity-25" cx="12" cy="12" r="10"
-                                                stroke="currentColor" stroke-width="4"></circle>
+                                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor"
+                                                stroke-width="4"></circle>
                                             <path class="opacity-75" fill="currentColor"
                                                 d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
                                             </path>
@@ -330,7 +333,8 @@
                                 {{ \App\Models\Network::EQUIPO_ALQUILADO }}
                             </option>
                             <option value="{{ \App\Models\Network::EQUIPO_VENDIDO }}">
-                                {{ \App\Models\Network::EQUIPO_VENDIDO }}</option>
+                                {{ \App\Models\Network::EQUIPO_VENDIDO }}
+                            </option>
                         </x-select-input>
                         <x-input-error for="tipoentrega" />
                     </div>
@@ -375,20 +379,17 @@
                                         <td class="text-center">S/. {{ $item['priceequipo'] }}</td>
                                         <td class="text-center">
                                             <button type="button" wire:click="delete('{{ $item['id_equipo'] }}')"
-                                                wire:loading.attr="disabled"
-                                                wire:key="delete_{{ $item['id_equipo'] }}" title="Eliminar"
+                                                wire:loading.attr="disabled" wire:key="delete_{{ $item['id_equipo'] }}"
+                                                title="Eliminar"
                                                 class="inline-block p-1 rounded-md text-red-600 hover:bg-red-600 hover:text-white duration-150 transition-colors">
-                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
-                                                    fill="none" stroke="currentColor" stroke-width="2"
-                                                    stroke-linecap="round" stroke-linejoin="round"
-                                                    class="size-4 block mx-auto">
+                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+                                                    stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                                    stroke-linejoin="round" class="size-4 block mx-auto">
                                                     <path d="M3 6h18" />
                                                     <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
                                                     <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-                                                    <line x1="10" x2="10" y1="11"
-                                                        y2="17" />
-                                                    <line x1="14" x2="14" y1="11"
-                                                        y2="17" />
+                                                    <line x1="10" x2="10" y1="11" y2="17" />
+                                                    <line x1="14" x2="14" y1="11" y2="17" />
                                                 </svg>
                                             </button>
                                         </td>
@@ -507,9 +508,9 @@
                     });
                     let satellite = L.tileLayer(
                         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-                            maxZoom: 19,
-                            attribution: '© Esri'
-                        });
+                        maxZoom: 19,
+                        attribution: '© Esri'
+                    });
                     let topo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
                         maxZoom: 17,
                         attribution: '© OpenTopoMap'
@@ -616,7 +617,7 @@
                     if (!this.searchQuery.trim()) return;
                     this.isSearching = true;
                     fetch(
-                            `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(this.searchQuery)}&countrycodes=pe&limit=1`)
+                        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(this.searchQuery)}&countrycodes=pe&limit=1`)
                         .then(response => response.json())
                         .then(data => {
                             this.isSearching = false;
@@ -699,10 +700,10 @@
                                     }
                                 }));
                             }, {
-                                enableHighAccuracy: true,
-                                timeout: 5000,
-                                maximumAge: 0
-                            }
+                            enableHighAccuracy: true,
+                            timeout: 5000,
+                            maximumAge: 0
+                        }
                         );
                     } else {
                         window.dispatchEvent(new CustomEvent('alert', {

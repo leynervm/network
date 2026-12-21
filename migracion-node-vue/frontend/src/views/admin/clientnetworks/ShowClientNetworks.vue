@@ -624,10 +624,10 @@ onMounted(async () => {
                     <SelectTrigger
                         class="w-full h-[38px] text-xs bg-background border-border"
                     >
-                        <SelectValue placeholder="TODOS LOS LUGARES" />
+                        <SelectValue placeholder="TODOS" />
                     </SelectTrigger>
                     <SelectContent>
-                        <SelectItem value="all">TODOS LOS LUGARES</SelectItem>
+                        <SelectItem value="all">TODOS</SelectItem>
                         <SelectItem
                             v-for="loc in locations"
                             :key="loc.id"
@@ -1214,7 +1214,7 @@ onMounted(async () => {
                             />
                         </div>
                         <div class="w-full space-y-1">
-                            <InputLabel value="Dirección de instalación" />
+                            <InputLabel value="Lugar / Dirección instalación" />
                             <TextInput
                                 v-model="edit_direccion"
                                 class="w-full text-xs"

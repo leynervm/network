@@ -6,11 +6,13 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
+use App\Models\Acceso;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Fortify;
 
 class FortifyServiceProvider extends ServiceProvider
@@ -44,17 +46,20 @@ class FortifyServiceProvider extends ServiceProvider
         });
 
         Fortify::authenticateUsing(function (Request $request) {
-            $ultimoAcceso = \App\Models\Acceso::latest('id')->first();
+            $ultimoAcceso = Acceso::latestAccess();
 
             if (!$ultimoAcceso) {
-                throw \Illuminate\Validation\ValidationException::withMessages([
-                    Fortify::username() => 'Acceso al sistema se encuentra restringido. Comunicarse con el administrador',
+                throw ValidationException::withMessages([
+                    'acceso' => ['Acceso al sistema se encuentra restringido. Comunicarse con el administrador.'],
                 ]);
             }
 
-            if ($ultimoAcceso && $ultimoAcceso->status === 0) {
-                throw \Illuminate\Validation\ValidationException::withMessages([
-                    Fortify::username() => 'El sistema se encuentra suspendido. ' . ($ultimoAcceso->description ?: 'No puedes iniciar sesión en este momento.'),
+            if ($ultimoAcceso->suspended()) {
+                $prefix = (int) $ultimoAcceso->status === Acceso::BAJA
+                    ? 'El sistema ha sido dado de baja. '
+                    : 'El sistema se encuentra suspendido. ';
+                throw ValidationException::withMessages([
+                    'acceso' => [$prefix . ($ultimoAcceso->description ?: 'No puedes iniciar sesión en este momento.')],
                 ]);
             }
 

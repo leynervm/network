@@ -37,6 +37,14 @@ Route::get('/', function () {
 Route::get('/database-setup', [DatabaseSetupController::class, 'index'])->name('database.setup');
 Route::post('/database-setup/run', [DatabaseSetupController::class, 'run'])->name('database.setup.run');
 
+Route::get('/sistema-suspendido', function () {
+    $acceso = \App\Models\Acceso::latestAccess();
+    if ($acceso && $acceso->access()) {
+        return redirect('/');
+    }
+    return view('errors.sistema-suspendido', compact('acceso'));
+})->name('system.suspended');
+
 Route::middleware([
     'auth:sanctum',
     config('jetstream.auth_session'),

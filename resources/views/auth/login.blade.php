@@ -57,6 +57,22 @@
                     <p class="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">Acceso al Panel de Administración</p>
                 </div>
 
+                @error('acceso')
+                    <div class="mb-4 flex items-start gap-3 p-3.5 rounded-2xl border-2 border-rose-400/80 bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:border-rose-700/80 dark:text-rose-100 shadow-md">
+                        <div class="w-8 h-8 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 9v4" />
+                                <path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0z" />
+                                <path d="M12 16h.01" />
+                            </svg>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <h4 class="font-bold text-xs uppercase tracking-wider text-rose-700 dark:text-rose-300">Acceso Restringido</h4>
+                            <p class="text-xs font-medium leading-relaxed mt-0.5 break-words">{{ $message }}</p>
+                        </div>
+                    </div>
+                @enderror
+
                 <form method="POST" action="{{ route('login') }}" class="space-y-3.5">
                     @csrf
 

@@ -1,0 +1,14 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.validateDto = validateDto;
+function validateDto(schema, source = 'body') {
+    return (req, _res, next) => {
+        const result = schema.safeParse(req[source]);
+        if (!result.success) {
+            next(result.error);
+            return;
+        }
+        req[source] = result.data;
+        next();
+    };
+}

@@ -1,0 +1,1 @@
+import{_ as e,f as n,B as s,o as a}from"./index-C_Ud8KWQ.js";const r={},o={class:"guest-font font-sans antialiased text-neutral-900 dark:text-neutral-100 bg-neutral-100 dark:bg-neutral-950 transition-colors duration-300 min-h-screen"};function c(t,l){return a(),n("div",o,[s(t.$slots,"default")])}const u=e(r,[["render",c]]);export{u as G};

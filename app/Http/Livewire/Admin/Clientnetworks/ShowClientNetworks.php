@@ -51,6 +51,7 @@ class ShowClientNetworks extends Component
     public $searchtype = '';
     public $searchstatus = '';
     public $searchlocation = '';
+    public $searchdireccion = '';
     public $searchuser = '';
 
     protected $listeners = ['render'];
@@ -73,6 +74,10 @@ class ShowClientNetworks extends Component
         'searchlocation' => [
             'except' => '',
             'as' => 'lugar',
+        ],
+        'searchdireccion' => [
+            'except' => '',
+            'as' => 'direccion',
         ],
         'searchuser' => [
             'except' => '',
@@ -113,6 +118,38 @@ class ShowClientNetworks extends Component
         $this->searchuser = auth()->user()->id;
     }
 
+    private function applyFilters($query, bool $includeDireccion = true)
+    {
+        if (trim($this->searchuser) !== '') {
+            $query->where('user_id', $this->searchuser);
+        }
+
+        $query->whereHas('client', function ($q) {
+            if (trim($this->search) !== '') {
+                $q->where('document', 'like', '%' . $this->search . '%')
+                    ->orWhere('name', 'like', '%' . $this->search . '%');
+            }
+        });
+
+        if (trim($this->searchtype) !== '') {
+            $query->where('type', $this->searchtype);
+        }
+        if (trim($this->searchstatus) !== '') {
+            $query->where('status', $this->searchstatus);
+        }
+        if (trim($this->searchlocation) !== '') {
+            $query->where('ubigeo_id', $this->searchlocation);
+        }
+        if (property_exists($this, 'searchcode') && trim($this->searchcode) !== '') {
+            $query->where('codigo_slp', 'like', '%' . $this->searchcode . '%');
+        }
+        if ($includeDireccion && trim($this->searchdireccion) !== '') {
+            $query->where('direccion', $this->searchdireccion);
+        }
+
+        return $query;
+    }
+
     private function getClientNetworksQueryBuilder()
     {
         $clientnetworks = Network::with([
@@ -126,22 +163,7 @@ class ShowClientNetworks extends Component
             'user'
         ]);
 
-
-        if (trim($this->searchuser) !== '') {
-            $clientnetworks->where('user_id', $this->searchuser);
-        }
-
-        $clientnetworks->withWhereHas('client', function ($query) {
-            if (trim($this->search) !== '') {
-                $query->where('document', 'like', '%' . $this->search . '%')->orWhere('name', 'like', '%' . $this->search . '%');
-            }
-        });
-        if (trim($this->searchtype) !== '') {
-            $clientnetworks->where('type', $this->searchtype);
-        }
-        if (trim($this->searchstatus) !== '') {
-            $clientnetworks->where('status', $this->searchstatus);
-        }
+        $this->applyFilters($clientnetworks, true);
 
         return $clientnetworks->orderBy('date', 'desc');
     }
@@ -151,21 +173,27 @@ class ShowClientNetworks extends Component
         $ubigeoIds = \App\Models\Network::whereNotNull('ubigeo_id')->distinct()->pluck('ubigeo_id')->toArray();
         $filteredUbigeos = \App\Models\Ubigeo::whereIn('id', $ubigeoIds)->orderBy('distrito', 'asc')->get();
         $locations = $filteredUbigeos->pluck('distrito', 'id')->toArray();
+
+        $direccionesQuery = Network::query()
+            ->whereNotNull('direccion')
+            ->where('direccion', '!=', '');
+        $this->applyFilters($direccionesQuery, false);
+        $direcciones = $direccionesQuery
+            ->distinct()
+            ->orderBy('direccion', 'asc')
+            ->pluck('direccion')
+            ->toArray();
+
+        if (trim($this->searchdireccion) !== '' && !in_array($this->searchdireccion, $direcciones, true)) {
+            $this->searchdireccion = '';
+        }
+
         $ubigeos = \App\Models\Ubigeo::orderBy('ubigeo_reniec', 'asc')->get();
-        $clientnetworks = $this->getClientNetworksQueryBuilder();
-        // Filtrar por ubigeo_id en lugar de location
-        if (trim($this->searchlocation) !== '') {
-            $clientnetworks->where('ubigeo_id', $this->searchlocation);
-        }
-        // Nuevo filtro por código SLP si se provee
-        if (property_exists($this, 'searchcode') && trim($this->searchcode) !== '') {
-            $clientnetworks->where('codigo_slp', 'like', '%' . $this->searchcode . '%');
-        }
-        $clientnetworks = $clientnetworks->paginate();
+        $clientnetworks = $this->getClientNetworksQueryBuilder()->paginate();
         $users = User::whereHas('networks')->select('id', 'name')->orderBy('name', 'asc')->get();
         $olts = Olt::with(['spliters.boxnavs.portboxnavs.network'])->get();
         $antenas = Antena::orderBy('id', 'asc')->get();
-        return view('livewire.admin.clientnetworks.show-client-networks', compact('clientnetworks', 'ubigeos', 'olts', 'antenas', 'locations', 'users'));
+        return view('livewire.admin.clientnetworks.show-client-networks', compact('clientnetworks', 'ubigeos', 'olts', 'antenas', 'locations', 'direcciones', 'users'));
     }
 
     public function exportExcel()
@@ -207,6 +235,11 @@ class ShowClientNetworks extends Component
     }
 
     public function updatingSearchlocation()
+    {
+        $this->resetPage();
+    }
+
+    public function updatingSearchdireccion()
     {
         $this->resetPage();
     }

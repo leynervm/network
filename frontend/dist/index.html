@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clientes Internet</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Kdam+Thmor+Pro&family=Outfit:wght@300;400;500;600;700&family=Tilt+Neon&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      if (
+        localStorage.getItem('theme') === 'dark' ||
+        (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)
+      ) {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    </script>
+    <script type="module" crossorigin src="/assets/index-C_Ud8KWQ.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BrKf8Dbn.css">
+  </head>
+  <body class="font-sans antialiased bg-gray-50 dark:bg-neutral-800 text-gray-800 dark:text-gray-100 transition-colors duration-200">
+    <div id="app"></div>
+  </body>
+</html>
